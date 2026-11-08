@@ -164,6 +164,14 @@ namespace Investment_Tracker.Services
                 dto.ChartPrices.Add(close);
             }
 
+            // Ultimul punct trebuie sa fie mereu pretul curent (acelasi ca in card).
+            // Lipseste cand investitia e cumparata azi (nu exista inca zile "dupa" cumparare).
+            if (dto.ChartPrices.Count == 1 && currentPrice > 0)
+            {
+                dto.ChartDates.Add(today);
+                dto.ChartPrices.Add(currentPrice);
+            }
+
             return dto;
         }
 
