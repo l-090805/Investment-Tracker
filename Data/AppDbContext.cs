@@ -9,7 +9,8 @@ namespace Investment_Tracker.Data
 
         public DbSet<Asset> Assets => Set<Asset>();
         public DbSet<Investment> Investments => Set<Investment>();
-        public DbSet<PriceHistory> PriceHistory => Set<PriceHistory>(); 
+        public DbSet<PriceHistory> PriceHistory => Set<PriceHistory>();
+        public DbSet<AssetForecast> AssetForecasts => Set<AssetForecast>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -46,6 +47,18 @@ namespace Investment_Tracker.Data
             modelBuilder.Entity<PriceHistory>()
                 .Property(p => p.close)
                 .HasPrecision(18, 8);
+            // Predictia: un singur rand pentru fiecare asset + pas
+            modelBuilder.Entity<AssetForecast>()
+                .HasIndex(f => new { f.assetId, f.step })
+                .IsUnique();
+
+            modelBuilder.Entity<AssetForecast>().Property(f => f.estimate).HasPrecision(18, 8);
+            modelBuilder.Entity<AssetForecast>().Property(f => f.lower).HasPrecision(18, 8);
+            modelBuilder.Entity<AssetForecast>().Property(f => f.upper).HasPrecision(18, 8);
+
+            modelBuilder.Entity<Asset>().Property(a => a.forecastVolatility).HasPrecision(18, 8);
+            modelBuilder.Entity<Asset>().Property(a => a.modelMape).HasPrecision(18, 4);
+            modelBuilder.Entity<Asset>().Property(a => a.naiveMape).HasPrecision(18, 4);
         }
     }
 }

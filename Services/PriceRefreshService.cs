@@ -52,11 +52,12 @@ public class PriceRefreshService
             if (credits == 0) break;
 
             var firstBuyDate = held.First(h => h.AssetId == asset.id).FirstBuyDate;
-            if (!NeedsHistorySync(asset, firstBuyDate, today))
+            var historyStart = HistoryStart(firstBuyDate, today);
+            if (!NeedsHistorySync(asset, historyStart, today))
                 continue;
 
             credits--;
-            if (await SyncHistoryAsync(asset, firstBuyDate, today))
+            if (await SyncHistoryAsync(asset, historyStart, today))
                 result.HistorySynced.Add(asset.code);
             else
                 result.Failed.Add(asset.code);
@@ -107,11 +108,12 @@ public class PriceRefreshService
         if (asset is null)
             return;
 
-        var coveredFromBuyDate = asset.historyFrom is not null && asset.historyFrom <= buyDate;
-        if (coveredFromBuyDate && asset.lastPrice is not null)
+        var historyStart = HistoryStart(buyDate, today);
+        var covered = asset.historyFrom is not null && asset.historyFrom <= historyStart;
+        if (covered && asset.lastPrice is not null)
             return;
 
-        if (await SyncHistoryAsync(asset, buyDate, today))
+        if (await SyncHistoryAsync(asset, historyStart, today))
             await _db.SaveChangesAsync();
     }
 
@@ -143,6 +145,14 @@ public class PriceRefreshService
         {
             _logger.LogWarning(ex, "Fallback price fetch failed");
         }
+    }
+
+    // Istoricul incepe la cumparare, dar cel tarziu acum 2 ani,
+    // ca Random Forest sa aiba destule exemple de antrenare.
+    private static DateOnly HistoryStart(DateOnly buyDate, DateOnly today)
+    {
+        var forecastStart = today.AddDays(-ForecastJobService.HistoryCalendarDays);
+        return buyDate < forecastStart ? buyDate : forecastStart;
     }
 
     // Avem nevoie de istoric daca: nu avem deloc, nu acopera prima cumparare,

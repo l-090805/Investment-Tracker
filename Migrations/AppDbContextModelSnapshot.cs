@@ -23,6 +23,9 @@ namespace Investment_Tracker.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateOnly?>("accuracyCheckedOn")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("category")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -31,6 +34,13 @@ namespace Investment_Tracker.Migrations
                     b.Property<string>("code")
                         .IsRequired()
                         .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly?>("forecastGeneratedOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("forecastVolatility")
+                        .HasPrecision(18, 8)
                         .HasColumnType("TEXT");
 
                     b.Property<DateOnly?>("historyFrom")
@@ -44,6 +54,14 @@ namespace Investment_Tracker.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime?>("lastPriceAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("modelMape")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("naiveMape")
+                        .HasPrecision(18, 4)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("name")
@@ -60,6 +78,41 @@ namespace Investment_Tracker.Migrations
                         .IsUnique();
 
                     b.ToTable("Assets");
+                });
+
+            modelBuilder.Entity("Investment_Tracker.Entities.AssetForecast", b =>
+                {
+                    b.Property<int>("id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("assetId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly>("date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("estimate")
+                        .HasPrecision(18, 8)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("lower")
+                        .HasPrecision(18, 8)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("step")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("upper")
+                        .HasPrecision(18, 8)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("id");
+
+                    b.HasIndex("assetId", "step")
+                        .IsUnique();
+
+                    b.ToTable("AssetForecasts");
                 });
 
             modelBuilder.Entity("Investment_Tracker.Entities.Investment", b =>
@@ -115,6 +168,17 @@ namespace Investment_Tracker.Migrations
                         .IsUnique();
 
                     b.ToTable("PriceHistory");
+                });
+
+            modelBuilder.Entity("Investment_Tracker.Entities.AssetForecast", b =>
+                {
+                    b.HasOne("Investment_Tracker.Entities.Asset", "asset")
+                        .WithMany()
+                        .HasForeignKey("assetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("asset");
                 });
 
             modelBuilder.Entity("Investment_Tracker.Entities.Investment", b =>

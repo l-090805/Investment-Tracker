@@ -17,5 +17,14 @@
         public DateOnly? historyFrom { get; set; }
         // Ultima zi in care am sincronizat istoricul (max o data pe zi)
         public DateOnly? historySyncedOn { get; set; }
+
+        // --- NOU: predictia Random Forest ---
+        public DateOnly? forecastGeneratedOn { get; set; }   // ziua in care s-a calculat predictia
+        public decimal? forecastVolatility { get; set; }     // volatilitatea zilnica folosita (ex. 0.025)
+
+        // --- NOU: acuratetea din backtest (recalculata saptamanal) ---
+        public decimal? modelMape { get; set; }              // eroarea Random Forest, in procente
+        public decimal? naiveMape { get; set; }              // eroarea modelului naiv, in procente
+        public DateOnly? accuracyCheckedOn { get; set; }
     }
 }

@@ -27,6 +27,8 @@ namespace Investment_Tracker
             builder.Services.AddHttpClient<TwelveDataPriceService>();
             builder.Services.AddScoped<PriceRefreshService>();
             builder.Services.AddScoped<PortfolioService>();
+            builder.Services.AddScoped<ForecastJobService>();
+            builder.Services.AddSingleton<ForecastBackgroundRunner>();
             builder.Services.AddCors(options =>
             {
                 options.AddPolicy("FlutterFlow", p =>

@@ -1,6 +1,7 @@
 ﻿using Investment_Tracker.Data;
 using Investment_Tracker.Dtos;
 using Microsoft.EntityFrameworkCore;
+using Investment_Tracker.Entities;
 
 namespace Investment_Tracker.Services
 {
@@ -8,6 +9,7 @@ namespace Investment_Tracker.Services
     {
         private readonly AppDbContext _db;
         private readonly PriceRefreshService _prices;
+        private const int RecentCalendarDays = 30;   // cat istoric arata graficul de predictie
 
         public PortfolioService(AppDbContext db, PriceRefreshService prices)
         {
@@ -60,7 +62,7 @@ namespace Investment_Tracker.Services
         // ---------------------------------------------------------------
 
         private async Task<(List<InvestmentRow> Rows, Dictionary<int, PriceSeries> Series, DateOnly Today)>
-            LoadPortfolioAsync(string userId, int? onlyInvestmentId = null)
+        LoadPortfolioAsync(string userId, int? onlyInvestmentId = null)
         {
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var rows = await LoadInvestmentsAsync(userId, onlyInvestmentId);
@@ -80,7 +82,11 @@ namespace Investment_Tracker.Services
             // Luam si cateva zile inainte de prima cumparare, ca sa avem un pret
             // "anterior" pentru weekend-uri / sarbatori (bursa inchisa).
             var assetIds = rows.Select(r => r.AssetId).Distinct().ToList();
+            // Istoricul trebuie sa acopere si ultimele 30 de zile (graficul de predictie)
             var from = rows.Min(r => r.BuyDate).AddDays(-7);
+            var recentFrom = today.AddDays(-RecentCalendarDays);
+            if (recentFrom < from)
+                from = recentFrom;
 
             var points = await _db.PriceHistory
                 .Where(p => assetIds.Contains(p.assetId) && p.date >= from)
@@ -95,6 +101,21 @@ namespace Investment_Tracker.Services
             // ca graficul sa se termine exact la valoarea afisata in card.
             foreach (var r in rows.Where(r => r.LastPrice is not null).GroupBy(r => r.AssetId).Select(g => g.First()))
                 series[r.AssetId].Set(today, r.LastPrice!.Value);
+
+            // Predictiile Random Forest ale asset-urilor, intr-un singur query.
+            // Folosim doar predictii recente (de azi sau de ieri) si doar zilele care urmeaza.
+            var forecasts = await _db.AssetForecasts
+                .Where(f => assetIds.Contains(f.assetId) && f.date > today)
+                .OrderBy(f => f.step)
+                .ToListAsync();
+
+            foreach (var r in rows)
+            {
+                var fresh = r.ForecastGeneratedOn is not null && r.ForecastGeneratedOn >= today.AddDays(-1);
+                r.Forecast = fresh
+                    ? forecasts.Where(f => f.assetId == r.AssetId).ToList()
+                    : new List<AssetForecast>();
+            }
 
             return (rows, series, today);
         }
@@ -113,6 +134,10 @@ namespace Investment_Tracker.Services
                     AssetId = i.assetId,
                     AssetCode = i.asset.code,
                     AssetName = i.asset.name,
+                    AssetCategory = i.asset.category,
+                    ModelMape = i.asset.modelMape,
+                    NaiveMape = i.asset.naiveMape,
+                    ForecastGeneratedOn = i.asset.forecastGeneratedOn,
                     LastPrice = i.asset.lastPrice,
                     LastPriceAt = i.asset.lastPriceAt,
                     Quantity = i.quantity,
@@ -172,6 +197,44 @@ namespace Investment_Tracker.Services
                 dto.ChartPrices.Add(currentPrice);
             }
 
+            // ---- Sectiunea de predictie ----
+
+            // Istoricul recent (30 de zile). La actiuni sarim weekendul,
+            // ca sa se potriveasca cu zilele de bursa folosite de model.
+            var tradesOnWeekends = r.AssetCategory == "Crypto";
+            foreach (var (date, close) in series.Between(today.AddDays(-RecentCalendarDays + 1), today))
+            {
+                var isWeekend = date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+                if (!tradesOnWeekends && isWeekend)
+                    continue;
+
+                dto.RecentDates.Add(date);
+                dto.RecentPrices.Add(close);
+            }
+
+            // Predictia Random Forest (daca a fost calculata)
+            if (r.Forecast.Count > 0)
+            {
+                foreach (var f in r.Forecast)
+                {
+                    dto.ForecastDates.Add(f.date);
+                    dto.ForecastEstimate.Add(f.estimate);
+                    dto.ForecastLower.Add(f.lower);
+                    dto.ForecastUpper.Add(f.upper);
+                }
+
+                var last = r.Forecast[^1];
+                dto.ForecastEstimateEnd = last.estimate;
+                dto.ForecastLowEnd = last.lower;
+                dto.ForecastHighEnd = last.upper;
+                dto.ForecastChangePct = currentPrice > 0
+                    ? Math.Round((last.estimate / currentPrice - 1) * 100, 2)
+                    : null;
+
+                dto.ModelMape = r.ModelMape is null ? null : Math.Round(r.ModelMape.Value, 2);
+                dto.NaiveMape = r.NaiveMape is null ? null : Math.Round(r.NaiveMape.Value, 2);
+            }
+
             return dto;
         }
 
@@ -224,6 +287,11 @@ namespace Investment_Tracker.Services
             public decimal Quantity { get; set; }
             public decimal BuyPrice { get; set; }
             public DateOnly BuyDate { get; set; }
+            public string AssetCategory { get; set; } = null!;
+            public decimal? ModelMape { get; set; }
+            public decimal? NaiveMape { get; set; }
+            public DateOnly? ForecastGeneratedOn { get; set; }
+            public List<AssetForecast> Forecast { get; set; } = new();
         }
 
         // Preturile zilnice ale unui asset, sortate dupa data.
