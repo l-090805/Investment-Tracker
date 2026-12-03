@@ -15,17 +15,20 @@ public class InvestmentsController : ControllerBase
     private readonly PortfolioService _portfolio;
     private readonly PriceRefreshService _prices;
     private readonly ILogger<InvestmentsController> _logger;
+    private readonly ForecastBackgroundRunner _forecastRunner;
 
     public InvestmentsController(
         AppDbContext db,
         PortfolioService portfolio,
         PriceRefreshService prices,
         ILogger<InvestmentsController> logger)
+        ForecastBackgroundRunner forecastRunner) 
     {
         _db = db;
         _portfolio = portfolio;
         _prices = prices;
         _logger = logger;
+        _forecastRunner = forecastRunner;
     }
 
     [HttpPost]
@@ -68,6 +71,9 @@ public class InvestmentsController : ControllerBase
             // Investitia e deja salvata, o eroare nu o anuleaza
             _logger.LogWarning(ex, "History backfill failed for investment {Id}", investment.id);
         }
+
+        // Pornește calculul predicției în fundal pentru activul nou adăugat
+        _forecastRunner.TryStart();
 
         var created = await _db.Investments
             .Include(i => i.asset)

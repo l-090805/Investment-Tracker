@@ -1,9 +1,8 @@
 namespace Investment_Tracker.Services.Forecasting
 {
 
-    /// Arbore de decizie pentru regresie, scris de la zero.
-    ///
-    /// Construirea: la fiecare nod se cauta impartirea "caracteristica j <= prag"
+
+    ///la fiecare nod se cauta impartirea "caracteristica j <= prag"
     /// care micsoreaza cel mai mult suma patratelor erorilor (SSE) din cele doua parti.
     /// O frunza intoarce media tintelor exemplelor care au ajuns in ea.
     public sealed class RegressionTree
