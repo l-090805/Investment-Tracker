@@ -21,7 +21,7 @@ public class InvestmentsController : ControllerBase
         AppDbContext db,
         PortfolioService portfolio,
         PriceRefreshService prices,
-        ILogger<InvestmentsController> logger)
+        ILogger<InvestmentsController> logger,
         ForecastBackgroundRunner forecastRunner) 
     {
         _db = db;
